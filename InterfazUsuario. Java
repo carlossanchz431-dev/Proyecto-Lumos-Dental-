@@ -1,0 +1,494 @@
+package lumosdental;
+
+import java.awt.Dimension;
+import javax.swing.JOptionPane;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+
+public class InterfazUsuario {
+
+    private Consultorio consultorio;
+    private Servicio servicioSeleccionado;
+
+    public InterfazUsuario() {
+        consultorio = new Consultorio();
+    }
+
+    // Iniciar programa
+    public void iniciar() {
+
+        int opcion;
+
+        do {
+
+            String menu = "        LUMOS DENTAL\n"
+                    + "  Magia en cada sonrisa\n"
+                    + "  Horario: 9:00 am - 8:00 pm\n"
+                    + "  (Comida: 2:00 pm - 3:00 pm)\n\n"
+                    + "1. Registrar cita\n"
+                    + "2. Ver agenda\n"
+                    + "3. Buscar paciente\n"
+                    + "4. Modificar / cancelar cita\n"
+                    + "5. Cantidad de clientes\n"
+                    + "6. Salir\n\n"
+                    + "Seleccione una opcion:";
+
+            String entrada = JOptionPane.showInputDialog(
+                    null, menu, "Lumos Dental",
+                    JOptionPane.QUESTION_MESSAGE);
+
+            if (entrada == null) {
+                consultorio.guardarTodo();
+                break;
+            }
+
+            try {
+                opcion = Integer.parseInt(entrada);
+
+            } catch (NumberFormatException e) {
+                JOptionPane.showMessageDialog(null,
+                        "Ingrese una opcion valida.");
+                continue;
+            }
+
+            switch (opcion) {
+
+                case 1:
+                    registrarCita();
+                    break;
+
+                case 2:
+                    verAgenda();
+                    break;
+
+                case 3:
+                    buscarPaciente();
+                    break;
+
+                case 4:
+                    modificarCancelarCita();
+                    break;
+
+                case 5:
+                    mostrarCantidadClientes();
+                    break;
+
+                case 6:
+                    consultorio.guardarTodo();
+                    JOptionPane.showMessageDialog(null,
+                            "Gracias por utilizar Lumos Dental.");
+                    break;
+
+                default:
+                    JOptionPane.showMessageDialog(null,
+                            "Opcion no valida.");
+            }
+
+            if (opcion == 6) {
+                break;
+            }
+
+        } while (true);
+    }
+
+    // Captura y registra el paciente directamente al agendar la cita
+    private Paciente capturarPacienteDirecto() {
+
+        try {
+
+            String nombre = JOptionPane.showInputDialog(
+                    "Nombre del paciente:");
+
+            if (nombre == null) return null;
+
+            String edadTexto = JOptionPane.showInputDialog(
+                    "Edad del paciente:");
+
+            if (edadTexto == null) return null;
+
+            int edad = Integer.parseInt(edadTexto);
+
+            if (edad <= 0) {
+                JOptionPane.showMessageDialog(null,
+                        "La edad debe ser mayor que cero.");
+                return null;
+            }
+
+            String telefono = JOptionPane.showInputDialog(
+                    "Telefono:");
+
+            if (telefono == null) return null;
+
+            String correo = JOptionPane.showInputDialog(
+                    "Correo electronico:");
+
+            if (correo == null) return null;
+
+            if (nombre.trim().isEmpty()
+                    || telefono.trim().isEmpty()
+                    || correo.trim().isEmpty()) {
+
+                JOptionPane.showMessageDialog(null,
+                        "No deje campos vacios.");
+                return null;
+            }
+
+            String motivoDuplicado = consultorio.motivoPacienteDuplicado(
+                    nombre, correo, telefono);
+
+            if (motivoDuplicado != null) {
+                JOptionPane.showMessageDialog(null,
+                        "ALERTA: Este paciente ya fue registrado.\n" + motivoDuplicado,
+                        "Paciente duplicado",
+                        JOptionPane.WARNING_MESSAGE);
+                return null;
+            }
+
+            Paciente paciente = new Paciente(
+                    nombre.trim(), edad, telefono.trim(), correo.trim());
+
+            consultorio.registrarPaciente(paciente);
+            return paciente;
+
+        } catch (NumberFormatException e) {
+
+            JOptionPane.showMessageDialog(null,
+                    "La edad debe ser un numero valido.");
+            return null;
+        }
+    }
+
+    // Registrar cita con captura directa del paciente, servicio/precio y barra de horarios disponibles
+    private void registrarCita() {
+
+        String fecha = JOptionPane.showInputDialog(
+                "Fecha de la cita (DD/MM/AAAA):");
+
+        if (fecha == null) return;
+
+        if (fecha.trim().isEmpty()) {
+            JOptionPane.showMessageDialog(null,
+                    "No deje la fecha vacia.");
+            return;
+        }
+
+        String[] horariosDisponibles = consultorio.getHorariosDisponibles(fecha.trim());
+
+        if (consultorio.agendaLlenaEnFecha(fecha.trim()) || horariosDisponibles.length == 0) {
+            JOptionPane.showMessageDialog(null,
+                    "Agenda llena el dia de hoy (" + fecha.trim() + ").\n"
+                    + "Limite alcanzado: " + consultorio.getLimitePacientesPorDia()
+                    + " pacientes por dia.",
+                    "Agenda llena",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        Paciente paciente = capturarPacienteDirecto();
+        if (paciente == null) return;
+
+        if (consultorio.getDentistas().isEmpty()) {
+            JOptionPane.showMessageDialog(null,
+                    "No hay medicos disponibles.");
+            return;
+        }
+
+        String[] opcionesDentistas = new String[
+                consultorio.getDentistas().size()];
+
+        for (int i = 0; i < opcionesDentistas.length; i++) {
+            Dentista d = consultorio.getDentistas().get(i);
+            opcionesDentistas[i] = d.getNombre() + " - " + d.getEspecialidad();
+        }
+
+        String dentistaElegido = (String) JOptionPane.showInputDialog(
+                null,
+                "Seleccione el medico:",
+                "Registrar cita",
+                JOptionPane.QUESTION_MESSAGE,
+                null,
+                opcionesDentistas,
+                opcionesDentistas[0]);
+
+        if (dentistaElegido == null) return;
+
+        Dentista dentista = null;
+        for (int i = 0; i < opcionesDentistas.length; i++) {
+            if (opcionesDentistas[i].equals(dentistaElegido)) {
+                dentista = consultorio.getDentistas().get(i);
+                break;
+            }
+        }
+
+        Servicio servicio = seleccionarServicioDialogo();
+        if (servicio == null) return;
+        servicioSeleccionado = servicio;
+
+        String hora = (String) JOptionPane.showInputDialog(
+                null,
+                "Seleccione un horario disponible (9 am - 8 pm, comida 2 - 3 pm):",
+                "Horario de la cita",
+                JOptionPane.QUESTION_MESSAGE,
+                null,
+                horariosDisponibles,
+                horariosDisponibles[0]);
+
+        if (hora == null) return;
+
+        String motivo = JOptionPane.showInputDialog(
+                "Motivo de la cita:");
+
+        if (motivo == null) return;
+
+        if (motivo.trim().isEmpty()) {
+            JOptionPane.showMessageDialog(null,
+                    "No deje el motivo vacio.");
+            return;
+        }
+
+        Cita cita = new Cita(
+                fecha.trim(), hora.trim(), motivo.trim(),
+                paciente, dentista, servicio);
+
+        consultorio.registrarCita(cita);
+
+        int citasHoy = consultorio.contarCitasEnFecha(fecha.trim());
+        JOptionPane.showMessageDialog(null,
+                "Cita registrada correctamente.\n"
+                + "Paciente: " + paciente.getNombre() + "\n"
+                + "Horario: " + hora + "\n"
+                + "Servicio: " + servicio.getNombre() + "\n"
+                + "Precio: $" + String.format("%.2f", servicio.getPrecio()) + "\n"
+                + "Cupo en " + fecha.trim() + ": " + citasHoy + "/"
+                + consultorio.getLimitePacientesPorDia());
+    }
+
+    private Servicio seleccionarServicioDialogo() {
+        if (consultorio.getServicios().isEmpty()) {
+            JOptionPane.showMessageDialog(null,
+                    "No hay servicios disponibles.");
+            return null;
+        }
+
+        String[] opciones = new String[consultorio.getServicios().size()];
+        for (int i = 0; i < opciones.length; i++) {
+            Servicio s = consultorio.getServicios().get(i);
+            opciones[i] = s.getNombre() + " - $" + String.format("%.2f", s.getPrecio());
+        }
+
+        String inicial = opciones[0];
+        if (servicioSeleccionado != null) {
+            String etiquetaActual = servicioSeleccionado.getNombre()
+                    + " - $" + String.format("%.2f", servicioSeleccionado.getPrecio());
+            for (String op : opciones) {
+                if (op.equals(etiquetaActual)) {
+                    inicial = op;
+                    break;
+                }
+            }
+        }
+
+        String seleccion = (String) JOptionPane.showInputDialog(
+                null,
+                "Elija uno de los servicios que ofrecemos:",
+                "Servicios de Lumos Dental",
+                JOptionPane.QUESTION_MESSAGE,
+                null,
+                opciones,
+                inicial);
+
+        if (seleccion == null) return null;
+
+        for (int i = 0; i < opciones.length; i++) {
+            if (opciones[i].equals(seleccion)) {
+                return consultorio.getServicios().get(i);
+            }
+        }
+
+        return null;
+    }
+
+    // Ver agenda completa con barra de desplazamiento
+    private void verAgenda() {
+
+        if (consultorio.getCitas().isEmpty()) {
+            JOptionPane.showMessageDialog(null,
+                    "No hay citas en la agenda.",
+                    "Agenda",
+                    JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("=== AGENDA LUMOS DENTAL (9:00 am - 8:00 pm | Max. ")
+          .append(consultorio.getLimitePacientesPorDia())
+          .append(" pacientes por dia) ===\n\n");
+
+        for (int i = 0; i < consultorio.getCitas().size(); i++) {
+            Cita actual = consultorio.getCitas().get(i);
+            int ocupadosDia = consultorio.contarCitasEnFecha(actual.getFecha());
+
+            sb.append("#").append(i + 1)
+              .append(" (Cupo del dia: ").append(ocupadosDia)
+              .append("/").append(consultorio.getLimitePacientesPorDia()).append(")\n")
+              .append(actual.formatoAgenda())
+              .append("\n----------------------------------------\n\n");
+        }
+
+        JTextArea area = new JTextArea(sb.toString());
+        area.setEditable(false);
+        area.setLineWrap(true);
+        area.setWrapStyleWord(true);
+
+        JScrollPane scroll = new JScrollPane(area);
+        scroll.setPreferredSize(new Dimension(520, 380));
+
+        JOptionPane.showMessageDialog(null, scroll,
+                "Ver agenda", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    // Cantidad de clientes
+    private void mostrarCantidadClientes() {
+        JOptionPane.showMessageDialog(null,
+                "Cantidad de clientes registrados: " + consultorio.getCantidadClientes(),
+                "Cantidad de clientes",
+                JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    // Buscar paciente
+    private void buscarPaciente() {
+
+        String nombre = JOptionPane.showInputDialog(
+                "Ingrese el nombre del paciente:");
+
+        if (nombre == null) return;
+
+        Paciente paciente = consultorio.buscarPaciente(nombre);
+
+        if (paciente != null) {
+
+            JOptionPane.showMessageDialog(null,
+                    paciente.toString(),
+                    "Paciente encontrado",
+                    JOptionPane.INFORMATION_MESSAGE);
+
+        } else {
+
+            JOptionPane.showMessageDialog(null,
+                    "No se encontro el paciente.");
+        }
+    }
+
+    // Modificar o cancelar cita
+    private void modificarCancelarCita() {
+
+        if (consultorio.getCitas().isEmpty()) {
+
+            JOptionPane.showMessageDialog(null,
+                    "No hay citas registradas.");
+            return;
+        }
+
+        String numeroTexto = JOptionPane.showInputDialog(
+                "Ingrese el numero de la cita:\n"
+                + "Hay " + consultorio.getCitas().size()
+                + " citas registradas.");
+
+        if (numeroTexto == null) return;
+
+        try {
+
+            int numero = Integer.parseInt(numeroTexto) - 1;
+
+            Cita cita = consultorio.buscarCita(numero);
+
+            if (cita == null) {
+
+                JOptionPane.showMessageDialog(null,
+                        "Numero de cita no valido.");
+                return;
+            }
+
+            String[] opciones = {
+                "Modificar cita",
+                "Cancelar cita"
+            };
+
+            int opcion = JOptionPane.showOptionDialog(
+                    null,
+                    cita.toString(),
+                    "Administrar cita",
+                    JOptionPane.DEFAULT_OPTION,
+                    JOptionPane.QUESTION_MESSAGE,
+                    null,
+                    opciones,
+                    opciones[0]);
+
+            if (opcion == 0) {
+
+                String fecha = JOptionPane.showInputDialog(
+                        "Nueva fecha:", cita.getFecha());
+
+                if (fecha == null) return;
+
+                String[] horariosDisp = consultorio.getHorariosDisponibles(fecha.trim());
+                String hora;
+                if (horariosDisp.length > 0) {
+                    hora = (String) JOptionPane.showInputDialog(
+                            null,
+                            "Seleccione el nuevo horario:",
+                            "Modificar cita",
+                            JOptionPane.QUESTION_MESSAGE,
+                            null,
+                            horariosDisp,
+                            horariosDisp[0]);
+                    if (hora == null) return;
+                } else {
+                    hora = JOptionPane.showInputDialog("Nueva hora:", cita.getHora());
+                    if (hora == null) return;
+                }
+
+                String motivo = JOptionPane.showInputDialog(
+                        "Nuevo motivo:", cita.getMotivo());
+
+                if (motivo == null) return;
+
+                if (fecha.trim().isEmpty()
+                        || hora.trim().isEmpty()
+                        || motivo.trim().isEmpty()) {
+
+                    JOptionPane.showMessageDialog(null,
+                            "No deje campos vacios.");
+                    return;
+                }
+
+                consultorio.modificarCita(
+                        numero, fecha, hora, motivo);
+
+                JOptionPane.showMessageDialog(null,
+                        "Cita modificada correctamente.");
+
+            } else if (opcion == 1) {
+
+                int confirmar = JOptionPane.showConfirmDialog(
+                        null,
+                        "¿Desea cancelar esta cita?",
+                        "Confirmar cancelacion",
+                        JOptionPane.YES_NO_OPTION);
+
+                if (confirmar == JOptionPane.YES_OPTION) {
+
+                    consultorio.cancelarCita(numero);
+
+                    JOptionPane.showMessageDialog(null,
+                            "Cita cancelada correctamente.");
+                }
+            }
+
+        } catch (NumberFormatException e) {
+
+            JOptionPane.showMessageDialog(null,
+                    "Ingrese un numero valido.");
+        }
+    }
+}
